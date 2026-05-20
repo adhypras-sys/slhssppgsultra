@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dashboard Pemantauan SLHS SPPG - Provinsi Jawa Barat</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brown: {
+                            50: '#fdf8f6',
+                            100: '#f2e8e5',
+                            400: '#c59a8c',
+                            600: '#8b4513',
+                            800: '#5c2e0b',
+                            900: '#3e1f06',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.6s ease-out forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Prevent horizontal scroll on body */
+            overflow-x: hidden;
+        }
+        
+        /* Custom smooth scrollbar for table container */
+        .table-container {
+            -webkit-overflow-scrolling: touch; /* Momentum scrolling for iOS */
+        }
+        .table-container::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+            border-radius: 4px;
+        }
+        .dark .table-container::-webkit-scrollbar-track {
+            background: #1e293b; 
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        .dark .table-container::-webkit-scrollbar-thumb {
+            background: #475569; 
+        }
+        .table-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        .dark .table-container::-webkit-scrollbar-thumb:hover {
+            background: #64748b; 
+        }
+        
+        #loadingOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.4s ease-out, visibility 0.4s ease-out;
+        }
+        .dark #loadingOverlay {
+            background-color: rgba(15, 23, 42, 0.95);
+        }
+        .spinner {
+            border: 4px solid #f1f5f9;
+            border-top: 4px solid #4f46e5;
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            animation: spin 1s linear infinite;
+        }
+        .dark .spinner {
+            border: 4px solid #334155;
+            border-top: 4px solid #6366f1;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .sortable-header {
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        .sortable-header:hover {
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        .dark .sortable-header:hover {
+            background-color: #334155;
+            color: #f8fafc;
+        }
+        .sort-icon {
+            display: inline-block;
+            width: 12px;
+            margin-left: 2px;
+            opacity: 0.3;
+            transition: opacity 0.2s, color 0.2s;
+        }
+        .sort-active .sort-icon {
+            opacity: 1;
+            color: #4f46e5;
+        }
+        .dark .sort-active .sort-icon {
+            color: #818cf8;
+        }
+        
+        tbody tr {
+            transition: background-color 0.15s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased transition-colors duration-300 dark:bg-slate-900 dark:text-slate-200 relative min-h-screen">
+
+    <!-- Decorative Top Background Glow -->
+    <div class="absolute top-0 inset-x-0 h-[300px] sm:h-[400px] bg-gradient-to-b from-indigo-100/50 via-slate-50/50 to-transparent dark:from-indigo-900/20 dark:via-slate-900/20 pointer-events-none -z-10 transition-colors duration-300"></div>
+
+    <div id="loadingOverlay">
+        <div class="spinner mb-5 shadow-sm"></div>
+        <h2 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Sinkronisasi Data</h2>
+        <p class="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-2 font-medium">Mengambil data JSON dari Google Sheet</p>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 hidden opacity-0" id="mainContent">
+        
+        <!-- Header Section (Mobile & Desktop Optimized) -->
+        <div class="mb-6 sm:mb-8 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md p-5 lg:p-7 rounded-2xl shadow-lg border border-slate-200/60 dark:border-slate-700/60 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 transition-all duration-300">
+            <!-- Left Side: Titles -->
+            <div class="w-full lg:w-auto flex-1">
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400 tracking-tight leading-tight">
+                    Dashboard SLHS SPPG
+                </h1>
+                <p class="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-2 font-medium leading-relaxed">Pemantauan Sertifikat Laik Higiene Sanitasi (SLHS) Satuan Pelayanan Pemenuhan Gizi (SPPG) Provinsi Jawa Barat</p>
+            </div>
+            
+            <!-- Right Side: Controls (Icons & Filter) -->
+            <div class="flex flex-col sm:flex-row w-full lg:w-auto items-stretch sm:items-center gap-3 lg:gap-4 justify-end">
+                <div class="flex gap-2 shrink-0 justify-end">
+                    <!-- Open Sheet Button -->
+                    <a href="https://docs.google.com/spreadsheets/d/1fXFNf11tgLg7jECsPbnvz0gGZpXiT5xwpq90fLUjWYk/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="p-2 sm:p-2.5 rounded-xl bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-600 shadow-sm border border-slate-200 dark:border-slate-600 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md flex items-center justify-center active:scale-95" title="Buka Spreadsheet Sumber">
+                        <i class="fas fa-table w-4 h-4 sm:w-5 sm:h-5 text-center flex items-center justify-center"></i>
+                        <span class="sr-only">Buka Spreadsheet</span>
+                    </a>
+                    <!-- Theme Toggle Button -->
+                    <button id="themeToggle" onclick="toggleTheme()" class="p-2 sm:p-2.5 rounded-xl bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 shadow-sm border border-slate-200 dark:border-slate-600 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md flex items-center justify-center active:scale-95" title="Ubah Tema">
+                        <i class="fas fa-moon hidden dark:inline-block w-4 h-4 sm:w-5 sm:h-5 text-center"></i>
+                        <i class="fas fa-sun inline-block dark:hidden w-4 h-4 sm:w-5 sm:h-5 text-center text-amber-500"></i>
+                        <span class="sr-only">Ubah Tema</span>
+                    </button>
+                </div>
+                
+                <!-- Filter Kabupaten/Kota -->
+                <div class="w-full sm:w-72 relative group">
+                    <div class="relative rounded-xl shadow-sm transition-shadow duration-200 group-hover:shadow-md">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-map-marker-alt text-slate-400 dark:text-slate-500"></i>
+                        </div>
+                        <select id="kabKotaFilter" onchange="handleFilterChange()" class="block w-full pl-9 pr-10 py-2.5 text-sm font-semibold border-slate-200 dark:border-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl appearance-none bg-white dark:bg-slate-800 dark:text-white transition-colors cursor-pointer truncate">
+                            <option value="Semua">Provinsi Jawa Barat</option>
+                            <!-- Options populated via JS -->
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500 dark:text-slate-400">
+                            <i class="fas fa-chevron-down text-xs"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metrics Grid (10 Cards) -->
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-6 mb-6 sm:mb-8">
+            
+            <!-- Card 1: Jumlah SPPG -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 dark:border-slate-700 p-4 sm:p-6 overflow-hidden group">
+                <div class="absolute -right-4 -top-4 sm:-right-6 sm:-top-6 w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-sky-50 dark:bg-sky-900/20 group-hover:scale-[1.8] transition-transform duration-500 ease-in-out z-0 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col h-full justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div class="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-sky-100 to-sky-50 dark:from-sky-900/60 dark:to-sky-800/40 text-sky-600 dark:text-sky-400 shadow-sm border border-sky-100/50 dark:border-sky-800/50 group-hover:rotate-6 transition-transform duration-300">
+                            <i class="fas fa-building text-base sm:text-xl w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-0.5 line-clamp-1">Jumlah SPPG</p>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" id="valTotalSppg">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 2: Pengajuan SLHS -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 dark:border-slate-700 p-4 sm:p-6 overflow-hidden group">
+                <div class="absolute -right-4 -top-4 sm:-right-6 sm:-top-6 w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-blue-50 dark:bg-blue-900/20 group-hover:scale-[1.8] transition-transform duration-500 ease-in-out z-0 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col h-full justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div class="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-blue-100 to-blue-50 dark:from-blue-900/60 dark:to-blue-800/40 text-blue-600 dark:text-blue-400 shadow-sm border border-blue-100/50 dark:border-blue-800/50 group-hover:rotate-6 transition-transform duration-300">
+                            <i class="fas fa-file-signature text-base sm:text-xl w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-0.5 line-clamp-1">Pengajuan SLHS</p>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" id="valPengajuan">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 3: Memenuhi Syarat IKL (Brown) -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 dark:border-slate-700 p-4 sm:p-6 overflow-hidden group">
+                <div class="absolute -right-4 -top-4 sm:-right-6 sm:-top-6 w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-brown-50 dark:bg-brown-900/40 group-hover:scale-[1.8] transition-transform duration-500 ease-in-out z-0 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col h-full justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div class="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-brown-100 to-brown-50 dark:from-brown-900/60 dark:to-brown-800/40 text-brown-600 dark:text-brown-400 shadow-sm border border-brown-100/50 dark:border-brown-800/50 group-hover:rotate-6 transition-transform duration-300">
+                            <i class="fas fa-clipboard-check text-base sm:text-xl w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-0.5 line-clamp-1">Memenuhi Syarat IKL</p>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" id="valIkl">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 4: Memenuhi Syarat Lab -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 dark:border-slate-700 p-4 sm:p-6 overflow-hidden group">
+                <div class="absolute -right-4 -top-4 sm:-right-6 sm:-top-6 w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-teal-50 dark:bg-teal-900/20 group-hover:scale-[1.8] transition-transform duration-500 ease-in-out z-0 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col h-full justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div class="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-teal-100 to-teal-50 dark:from-teal-900/60 dark:to-teal-800/40 text-teal-600 dark:text-teal-400 shadow-sm border border-teal-100/50 dark:border-teal-800/50 group-hover:-rotate-6 transition-transform duration-300">
+                            <i class="fas fa-flask text-base sm:text-xl w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-0.5 line-clamp-1">Memenuhi Syarat Lab</p>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" id="valLab">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 5: >50% Penjamah Terlatih -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 dark:border-slate-700 p-4 sm:p-6 overflow-hidden group">
+                <div class="absolute -right-4 -top-4 sm:-right-6 sm:-top-6 w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-rose-50 dark:bg-rose-900/20 group-hover:scale-[1.8] transition-transform duration-500 ease-in-out z-0 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col h-full justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div class="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-rose-100 to-rose-50 dark:from-rose-900/60 dark:to-rose-800/40 text-rose-600 dark:text-rose-400 shadow-sm border border-rose-100/50 dark:border-rose-800/50 group-hover:-rotate-6 transition-transform duration-300">
+                            <i class="fas fa-user-check text-base sm:text-xl w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs sm:text-[13px] font-semibold text-slate-500 dark:text-slate-400 mb-0.5 line-clamp-2 leading-tight">>50% Penjamah Terlatih</p>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1" id="valSppgPenjamah50">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 6: Syarat SLHS Lengkap -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 dark:border-slate-700 p-4 sm:p-6 overflow-hidden group">
+                <div class="absolute -right-4 -top-4 sm:-right-6 sm:-top-6 w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-cyan-50 dark:bg-cyan-900/20 group-hover:scale-[1.8] transition-transform duration-500 ease-in-out z-0 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col h-full justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div class="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-cyan-100 to-cyan-50 dark:from-cyan-900/60 dark:to-cyan-800/40 text-cyan-600 dark:text-cyan-400 shadow-sm border border-cyan-100/50 dark:border-cyan-800/50 group-hover:-rotate-6 transition-transform duration-300">
+                            <i class="fas fa-list-check text-base sm:text-xl w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-0.5 line-clamp-1">Syarat SLHS Lengkap</p>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" id="valSyaratLengkap">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 7: SLHS Terbit -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 dark:border-slate-700 p-4 sm:p-6 overflow-hidden group">
+                <div class="absolute -right-4 -top-4 sm:-right-6 sm:-top-6 w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-indigo-50 dark:bg-indigo-900/20 group-hover:scale-[1.8] transition-transform duration-500 ease-in-out z-0 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col h-full justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div class="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-indigo-100 to-indigo-50 dark:from-indigo-900/60 dark:to-indigo-800/40 text-indigo-600 dark:text-indigo-400 shadow-sm border border-indigo-100/50 dark:border-indigo-800/50 group-hover:-rotate-6 transition-transform duration-300">
+                            <i class="fas fa-certificate text-base sm:text-xl w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-0.5 line-clamp-1">SLHS Terbit</p>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" id="valTerbit">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 8: Jumlah Penjamah Pangan -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 dark:border-slate-700 p-4 sm:p-6 overflow-hidden group">
+                <div class="absolute -right-4 -top-4 sm:-right-6 sm:-top-6 w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-fuchsia-50 dark:bg-fuchsia-900/20 group-hover:scale-[1.8] transition-transform duration-500 ease-in-out z-0 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col h-full justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div class="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-fuchsia-100 to-fuchsia-50 dark:from-fuchsia-900/60 dark:to-fuchsia-800/40 text-fuchsia-600 dark:text-fuchsia-400 shadow-sm border border-fuchsia-100/50 dark:border-fuchsia-800/50 group-hover:rotate-6 transition-transform duration-300">
+                            <i class="fas fa-users text-base sm:text-xl w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-0.5 line-clamp-1">Jumlah Penjamah Pangan</p>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" id="valTotalPenjamah">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 9: Penjamah Pangan Terlatih -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 dark:border-slate-700 p-4 sm:p-6 overflow-hidden group">
+                <div class="absolute -right-4 -top-4 sm:-right-6 sm:-top-6 w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-amber-50 dark:bg-amber-900/20 group-hover:scale-[1.8] transition-transform duration-500 ease-in-out z-0 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col h-full justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div class="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-amber-100 to-amber-50 dark:from-amber-900/60 dark:to-amber-800/40 text-amber-600 dark:text-amber-400 shadow-sm border border-amber-100/50 dark:border-amber-800/50 group-hover:rotate-6 transition-transform duration-300">
+                            <i class="fas fa-users-cog text-base sm:text-xl w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-0.5 line-clamp-1">Penjamah Pangan Terlatih</p>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" id="valPenjamah">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 10: % SLHS Terbit -->
+            <div class="relative bg-white dark:bg-slate-800 rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border border-slate-100 dark:border-slate-700 p-4 sm:p-6 overflow-hidden group">
+                <div class="absolute -right-4 -top-4 sm:-right-6 sm:-top-6 w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-purple-50 dark:bg-purple-900/20 group-hover:scale-[1.8] transition-transform duration-500 ease-in-out z-0 pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col h-full justify-between gap-3">
+                    <div class="flex items-start justify-between">
+                        <div class="p-2 sm:p-3 rounded-xl bg-gradient-to-br from-purple-100 to-purple-50 dark:from-purple-900/60 dark:to-purple-800/40 text-purple-600 dark:text-purple-400 shadow-sm border border-purple-100/50 dark:border-purple-800/50 group-hover:rotate-6 transition-transform duration-300">
+                            <i class="fas fa-chart-pie text-base sm:text-xl w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mb-0.5 line-clamp-1">% SLHS Terbit</p>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-indigo-600 dark:from-purple-400 dark:to-indigo-400 tracking-tight" id="valPersen">-</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Line Chart Section -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-200/60 dark:border-slate-700/60 p-4 sm:p-6 lg:p-8 mb-6 sm:mb-8 transition-colors duration-300">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 sm:mb-6 gap-3">
+                <div class="w-full sm:w-auto">
+                    <h3 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-white leading-tight">Tren Proses SLHS SPPG</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-0.5">Akumulasi SPPG pada setiap tahap proses penerbitan SLHS</p>
+                </div>
+            </div>
+            <div class="relative h-64 sm:h-80 md:h-96 w-full mt-2">
+                <canvas id="processLineChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Bar Chart Section -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-200/60 dark:border-slate-700/60 p-4 sm:p-6 lg:p-8 mb-6 sm:mb-8 transition-colors duration-300">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 sm:mb-6 gap-3">
+                <div class="w-full sm:w-auto">
+                    <h3 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-white leading-tight">Grafik SLHS SPPG Terbit</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-0.5">Persentase capaian SLHS SPPG terbit per Kabupaten/Kota</p>
+                </div>
+                
+                <!-- Chart Sorting Control -->
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <div class="relative w-full sm:w-auto">
+                        <select id="chartSort" onchange="handleChartSort()" class="block w-full sm:w-48 pl-3 pr-8 py-2 text-xs sm:text-sm font-semibold border-slate-200 dark:border-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl appearance-none bg-slate-50 dark:bg-slate-700/50 dark:text-white shadow-sm cursor-pointer transition-colors">
+                            <option value="sppg_desc">SPPG Terbanyak</option>
+                            <option value="percent_desc">Persentase Tertinggi</option>
+                            <option value="percent_asc">Persentase Terendah</option>
+                            <option value="alpha_asc">Nama (A-Z)</option>
+                            <option value="alpha_desc">Nama (Z-A)</option>
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 dark:text-slate-400">
+                            <i class="fas fa-sort text-xs sm:text-sm"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="relative h-64 sm:h-80 md:h-96 w-full mt-2">
+                <canvas id="slhsChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Table Section -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-lg border border-slate-200/60 dark:border-slate-700/60 overflow-hidden mb-6 sm:mb-8 transition-colors duration-300">
+            <div class="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80">
+                <h3 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-white">Tabel Rekapitulasi SLHS SPPG</h3>
+            </div>
+            <div class="table-container overflow-x-auto w-full">
+                <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
+                    <thead class="bg-slate-50 dark:bg-slate-800">
+                        <tr>
+                            <th scope="col" class="px-2 sm:px-4 py-2 text-center text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-normal align-middle w-8">
+                                No.
+                            </th>
+                            <th scope="col" class="px-2 sm:px-4 py-2 text-left text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 titlecase tracking-wider sortable-header whitespace-normal leading-tight min-w-[90px] sm:min-w-0 align-middle" onclick="handleTableSort('name')" title="Urutkan berdasar Nama">
+                                Kabupaten/Kota <i class="fas fa-sort sort-icon inline-block ml-1" id="sortIcon-name"></i>
+                            </th>
+                            <th scope="col" class="px-2 sm:px-4 py-2 text-right text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 titlecase tracking-wider sortable-header sort-active whitespace-normal leading-tight min-w-[70px] sm:min-w-0 align-middle" onclick="handleTableSort('sppg')" title="Urutkan berdasar Jumlah SPPG">
+                                Jumlah SPPG <i class="fas fa-sort-down sort-icon inline-block ml-1" id="sortIcon-sppg"></i>
+                            </th>
+                            <th scope="col" class="px-2 sm:px-4 py-2 text-right text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 titlecase tracking-wider sortable-header whitespace-normal leading-tight min-w-[75px] sm:min-w-0 align-middle" onclick="handleTableSort('pengajuan')" title="Urutkan berdasar Pengajuan SLHS">
+                                Pengajuan SLHS <i class="fas fa-sort sort-icon inline-block ml-1" id="sortIcon-pengajuan"></i>
+                            </th>
+                            <th scope="col" class="px-2 sm:px-4 py-2 text-right text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 titlecase tracking-wider sortable-header whitespace-normal leading-tight min-w-[70px] sm:min-w-0 align-middle" onclick="handleTableSort('syaratLengkap')" title="Urutkan berdasar Syarat Lengkap">
+                                Syarat Lengkap <i class="fas fa-sort sort-icon inline-block ml-1" id="sortIcon-syaratLengkap"></i>
+                            </th>
+                            <th scope="col" class="px-2 sm:px-4 py-2 text-right text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 titlecase tracking-wider sortable-header whitespace-normal leading-tight min-w-[60px] sm:min-w-0 align-middle" onclick="handleTableSort('terbit')" title="Urutkan berdasar SLHS Terbit">
+                                SLHS Terbit <i class="fas fa-sort sort-icon inline-block ml-1" id="sortIcon-terbit"></i>
+                            </th>
+                            <th scope="col" class="px-2 sm:px-4 py-2 text-right text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 titlecase tracking-wider sortable-header whitespace-normal leading-tight min-w-[65px] sm:min-w-0 align-middle" onclick="handleTableSort('percent')" title="Urutkan berdasar % SLHS Terbit">
+                                % SLHS Terbit <i class="fas fa-sort sort-icon inline-block ml-1" id="sortIcon-percent"></i>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="rekapTableBody" class="bg-white dark:bg-slate-800 divide-y divide-slate-100 dark:divide-slate-700/50">
+                        <!-- Table rows will be populated here -->
+                    </tbody>
+                    <tfoot class="bg-slate-50/80 dark:bg-slate-800 border-t-2 border-slate-200 dark:border-slate-600 font-semibold text-slate-800 dark:text-slate-200" id="rekapTableFoot">
+                        <!-- Total row will be populated here -->
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const SPREADSHEET_ID = '1fXFNf11tgLg7jECsPbnvz0gGZpXiT5xwpq90fLUjWYk'; 
+        const GID = '1676072108'; 
+        const JSON_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&gid=${GID}&headers=0`;
+
+        // Global Variables
+        let cleanData = [];
+        let recapDataGlobal = [];
+        let myChart = null;
+        let processLineChartInstance = null; 
+        let currentAverageGlobal = 0;
+        
+        let currentTotalsGlobal = { 
+            sppg: 0, 
+            pengajuan: 0, 
+            ikl: 0, 
+            lab: 0, 
+            sppgPenjamah50: 0, 
+            syaratLengkap: 0,
+            terbit: 0, 
+            percent: 0 
+        };
+        
+        // Sorting State
+        let tableSortCol = 'sppg';
+        let tableSortAsc = false;
+        let currentFilterGlobal = 'Semua';
+        
+        // Debounce timer for resize events
+        let resizeTimer;
+
+        // Constants for Column Indices (0-based)
+        const COL = {
+            NIB: 6,            // G
+            NAMA_SPPG: 1,      // B
+            KAB_KOTA: 13,      // N
+            PENGAJUAN: 17,     // R
+            IKL_DILAKUKAN: 18, // S
+            IKL_MS: 19,        // T
+            LAB_DILAKUKAN: 21, // V
+            LAB_MS: 22,        // W
+            JML_PENJAMAH: 24,  // Y
+            PENJAMAH_TRLTH: 25,// Z
+            ADMIN_MS: 26,      // AA
+            SLHS_TERBIT: 27    // AB
+        };
+
+        // --- Security & Utility Functions ---
+        function escapeHTML(str) {
+            try {
+                if (str === null || str === undefined) return '';
+                return str.toString()
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/\"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
+            } catch (error) {
+                console.error("Escape HTML error:", error);
+                return '';
+            }
+        }
+
+        function formatKabKota(text) {
+            try {
+                if (!text) return "";
+                let cleanedText = text.trim();
+                cleanedText = cleanedText.replace(/^kab[\\.\\s]+/i, 'Kabupaten ');
+                return cleanedText.toLowerCase().split(' ').map(word => {
+                    return word.charAt(0).toUpperCase() + word.slice(1);
+                }).join(' ');
+            } catch (error) {
+                return text;
+            }
+        }
+
+        // Evaluator Strict: Sama persis dengan perilaku Google Sheet COUNTIF
+        function isChecked(value) {
+            try {
+                if (value === true || value === 1 || value === "1") return true;
+                if (typeof value === 'string') {
+                    const strVal = value.trim().toUpperCase();
+                    return strVal === 'TRUE' || strVal === 'BENAR' || strVal === 'YA' || strVal === 'YES';
+                }
+                return false;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function isMemenuhiSyarat(value) {
+            try {
+                if (!value) return false;
+                return value.toString().toUpperCase() === 'MEMENUHI SYARAT';
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function initTheme() {
+            try {
+                if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            } catch (error) {
+                console.warn("Theme init failed, likely due to privacy settings.", error);
+            }
+        }
+
+        function toggleTheme() {
+            try {
+                if (document.documentElement.classList.contains('dark')) {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                } else {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                }
+                if (recapDataGlobal.length > 0) {
+                    handleChartSort(); 
+                    renderProcessLineChart();
+                }
+            } catch (error) {
+                console.warn("Theme toggle failed.", error);
+            }
+        }
+
+        function showErrorOverlay(message) {
+            try {
+                const overlay = document.getElementById('loadingOverlay');
+                overlay.innerHTML = `
+                    <div class="text-red-500 mb-4"><i class="fas fa-exclamation-triangle text-5xl"></i></div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100 text-center tracking-tight">Koneksi Gagal (Error 404)</h2>
+                    <div class="text-slate-600 dark:text-slate-300 text-sm mt-4 text-center bg-red-50 dark:bg-red-900/20 p-4 sm:p-5 rounded-xl border border-red-200 dark:border-red-800 max-w-lg mx-4">
+                        <p class="font-bold mb-2 text-red-700 dark:text-red-400">Google Visualization API Butuh ID Asli</p>
+                        <p class="leading-relaxed">${message}</p>
+                    </div>
+                `;
+            } catch (error) {
+                console.error("Error showing overlay:", error);
+            }
+        }
+
+        async function init() {
+            try {
+                initTheme();
+                
+                if (SPREADSHEET_ID === 'MASUKKAN_SPREADSHEET_ID_ASLI_ANDA_DISINI') {
+                    throw new Error("Silakan buka kode HTML dan ubah variabel <strong>SPREADSHEET_ID</strong> dengan ID Spreadsheet Google Anda yang sebenarnya (dapat ditemukan di URL saat mengedit file Google Sheet). Pastikan akses file telah disetel ke 'Siapa saja yang memiliki tautan'.");
+                }
+
+                const response = await fetch(JSON_URL);
+                if (!response.ok) {
+                    if (response.status === 404) {
+                        throw new Error("Endpoint tidak ditemukan (404). Pastikan Anda menggunakan <strong>Spreadsheet ID Asli</strong>, bukan ID dari link <i>Publish to Web</i> (/e/2PACX...).");
+                    }
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const responseText = await response.text();
+                const jsonString = responseText.substring(responseText.indexOf('{'), responseText.lastIndexOf('}') + 1);
+                const jsonData = JSON.parse(jsonString);
+                
+                const rows = jsonData.table.rows;
+                const colsCount = jsonData.table.cols.length;
+                
+                const dataArray = rows.map(row => {
+                    let newRow = [];
+                    for (let i = 0; i < colsCount; i++) {
+                        try {
+                            const cell = row.c ? row.c[i] : null;
+                            let val = "";
+                            if (cell) {
+                                if (cell.v !== null && cell.v !== undefined) {
+                                    val = cell.v;
+                                } else if (cell.f !== null && cell.f !== undefined) {
+                                    val = cell.f;
+                                }
+                            }
+                            newRow.push(val);
+                        } catch (cellError) {
+                            console.warn("Kesalahan membaca sel pada mapping:", cellError);
+                            newRow.push("");
+                        }
+                    }
+                    return newRow;
+                });
+
+                processData(dataArray);
+                
+            } catch (error) {
+                console.error("Init error fetching JSON:", error);
+                showErrorOverlay(error.message);
+            }
+        }
+
+        function hideLoading() {
+            try {
+                const overlay = document.getElementById('loadingOverlay');
+                const mainContent = document.getElementById('mainContent');
+                
+                overlay.style.opacity = '0';
+                overlay.style.visibility = 'hidden'; 
+                
+                setTimeout(() => {
+                    overlay.style.display = 'none';
+                    mainContent.style.display = 'block';
+                    mainContent.classList.add('animate-fade-in');
+                    mainContent.classList.remove('opacity-0');
+                }, 400);
+            } catch (error) {
+                console.error("Overlay error:", error);
+            }
+        }
+
+        function processData(data) {
+            try {
+                cleanData = data.filter((row, index) => {
+                    if (index < 2) return false; 
+
+                    let nama = row[COL.NAMA_SPPG] ? String(row[COL.NAMA_SPPG]).trim() : '';
+                    let kabKota = row[COL.KAB_KOTA] ? String(row[COL.KAB_KOTA]).trim() : '';
+                    
+                    if (!nama && !kabKota) return false; 
+
+                    let namaUpper = nama.toUpperCase();
+                    let kabUpper = kabKota.toUpperCase();
+
+                    if (namaUpper === 'NAMA SPPG' || namaUpper === 'NAMA') return false;
+                    if (kabUpper === 'KABUPATEN/KOTA' || kabUpper === 'KAB/KOTA') return false;
+                    
+                    if (namaUpper.includes('TOTAL') || namaUpper.includes('JUMLAH')) return false;
+                    if (kabUpper.includes('TOTAL') || kabUpper.includes('JUMLAH')) return false;
+                    
+                    if (kabKota !== '') {
+                        row[COL.KAB_KOTA] = formatKabKota(kabKota);
+                    } else {
+                        row[COL.KAB_KOTA] = 'Tanpa Kabupaten/Kota';
+                    }
+
+                    return true;
+                });
+
+                if (cleanData.length === 0) {
+                    alert("Data SPPG kosong atau struktur spreadsheet berubah.");
+                    hideLoading();
+                    return;
+                }
+
+                populateFilterOptions();
+                updateDashboard('Semua');
+                hideLoading();
+            } catch (error) {
+                console.error("Row processing error:", error);
+                alert("Terjadi kesalahan mengurai baris data.");
+                hideLoading();
+            }
+        }
+
+        function populateFilterOptions() {
+            try {
+                const kabKotaSet = new Set();
+                cleanData.forEach(row => {
+                    let kabKota = row[COL.KAB_KOTA];
+                    if (kabKota && kabKota !== 'Tanpa Kabupaten/Kota') kabKotaSet.add(kabKota);
+                });
+
+                const selectElement = document.getElementById('kabKotaFilter');
+                const sortedKabKota = Array.from(kabKotaSet).sort();
+
+                sortedKabKota.forEach(kabKota => {
+                    const option = document.createElement('option');
+                    option.value = escapeHTML(kabKota);
+                    option.textContent = escapeHTML(kabKota);
+                    selectElement.appendChild(option);
+                });
+            } catch (error) {
+                console.error("Filter populate error:", error);
+            }
+        }
+
+        function handleFilterChange() {
+            try {
+                const selected = document.getElementById('kabKotaFilter').value;
+                currentFilterGlobal = selected;
+                updateDashboard(selected);
+            } catch (error) {
+                console.error("Filter change error:", error);
+            }
+        }
+
+        function updateDashboard(filterValue) {
+            try {
+                let filteredData = cleanData;
+                if (filterValue !== 'Semua') {
+                    filteredData = cleanData.filter(row => escapeHTML(row[COL.KAB_KOTA]) === filterValue);
+                }
+
+                let totalSPPG = 0; 
+                let pengajuanCount = 0;
+                let iklMsCount = 0;
+                let labMsCount = 0;
+                let totalPenjamahTerlatih = 0; 
+                let totalSemuaPenjamah = 0; 
+                let sppgPenjamahLebih50Count = 0; 
+                let syaratLengkapCount = 0;
+                let slhsTerbitCount = 0;
+
+                filteredData.forEach(row => {
+                    totalSPPG++; 
+                    if (isChecked(row[COL.PENGAJUAN])) pengajuanCount++;
+                    
+                    let hasNib = row[COL.NIB] !== undefined && row[COL.NIB] !== null && String(row[COL.NIB]).trim() !== '';
+
+                    let isIklDilakukan = isChecked(row[COL.IKL_DILAKUKAN]);
+                    if (isMemenuhiSyarat(row[COL.IKL_MS]) && isIklDilakukan && hasNib) {
+                        iklMsCount++;
+                    }
+
+                    let isLabDilakukan = isChecked(row[COL.LAB_DILAKUKAN]);
+                    if (isMemenuhiSyarat(row[COL.LAB_MS]) && isLabDilakukan && hasNib) {
+                        labMsCount++;
+                    }
+
+                    let penjamahTerlatih = parseFloat(row[COL.PENJAMAH_TRLTH]);
+                    if (!isNaN(penjamahTerlatih) && penjamahTerlatih > 0) {
+                        totalPenjamahTerlatih += penjamahTerlatih;
+                    }
+
+                    let jmlPenjamah = parseFloat(row[COL.JML_PENJAMAH]);
+                    if (!isNaN(jmlPenjamah) && jmlPenjamah > 0) {
+                        totalSemuaPenjamah += jmlPenjamah;
+                    }
+
+                    if (!isNaN(jmlPenjamah) && !isNaN(penjamahTerlatih) && jmlPenjamah > 0) {
+                        let persentase = (penjamahTerlatih / jmlPenjamah) * 100;
+                        if (persentase >= 50) {
+                            sppgPenjamahLebih50Count++;
+                        }
+                    }
+
+                    // Syarat Lengkap (Kolom AA)
+                    let isAaChecked = isChecked(row[COL.ADMIN_MS]);
+                    if (isAaChecked && hasNib) {
+                        syaratLengkapCount++;
+                    }
+
+                    // SLHS Terbit
+                    if (isChecked(row[COL.SLHS_TERBIT]) && isAaChecked && hasNib) {
+                        slhsTerbitCount++;
+                    }
+                });
+
+                let persenTerbit = totalSPPG > 0 ? (slhsTerbitCount / totalSPPG) * 100 : 0;
+                currentAverageGlobal = persenTerbit; 
+                
+                currentTotalsGlobal = { 
+                    sppg: totalSPPG, 
+                    pengajuan: pengajuanCount, 
+                    ikl: iklMsCount,
+                    lab: labMsCount,
+                    sppgPenjamah50: sppgPenjamahLebih50Count,
+                    syaratLengkap: syaratLengkapCount,
+                    terbit: slhsTerbitCount, 
+                    percent: persenTerbit 
+                };
+
+                animateValue('valTotalSppg', 0, totalSPPG, 800);
+                animateValue('valTotalPenjamah', 0, totalSemuaPenjamah, 800);
+                animateValue('valSppgPenjamah50', 0, sppgPenjamahLebih50Count, 800);
+                animateValue('valSyaratLengkap', 0, syaratLengkapCount, 800);
+                animateValue('valPengajuan', 0, pengajuanCount, 800);
+                animateValue('valIkl', 0, iklMsCount, 800);
+                animateValue('valLab', 0, labMsCount, 800);
+                animateValue('valPenjamah', 0, totalPenjamahTerlatih, 800);
+                animateValue('valTerbit', 0, slhsTerbitCount, 800);
+                document.getElementById('valPersen').textContent = persenTerbit.toFixed(2).replace('.', ',') + '%';
+
+                prepareRecapData(filteredData);
+                renderTable(filterValue);
+                handleChartSort(); 
+                renderProcessLineChart(); 
+            } catch (error) {
+                console.error("Dashboard update error:", error);
+            }
+        }
+
+        function prepareRecapData(dataToRender) {
+            try {
+                const recapMap = new Map();
+                dataToRender.forEach(row => {
+                    let kabKota = row[COL.KAB_KOTA];
+                    if (!recapMap.has(kabKota)) recapMap.set(kabKota, { sppg: 0, pengajuan: 0, syaratLengkap: 0, terbit: 0, percent: 0 });
+                    
+                    let dataKota = recapMap.get(kabKota);
+                    dataKota.sppg++;
+                    if (isChecked(row[COL.PENGAJUAN])) dataKota.pengajuan++;
+                    
+                    let hasNib = row[COL.NIB] !== undefined && row[COL.NIB] !== null && String(row[COL.NIB]).trim() !== '';
+                    let isAaChecked = isChecked(row[COL.ADMIN_MS]);
+                    
+                    if (isAaChecked && hasNib) {
+                        dataKota.syaratLengkap++;
+                    }
+
+                    if (isChecked(row[COL.SLHS_TERBIT]) && isAaChecked && hasNib) {
+                        dataKota.terbit++;
+                    }
+                });
+
+                recapDataGlobal = Array.from(recapMap, ([name, value]) => {
+                    let percent = value.sppg > 0 ? (value.terbit / value.sppg) * 100 : 0;
+                    return { name, ...value, percent };
+                }).filter(item => item.sppg > 0 || item.pengajuan > 0 || item.syaratLengkap > 0 || item.terbit > 0);
+            } catch (error) {
+                console.error("Recap prep error:", error);
+            }
+        }
+
+        function handleTableSort(column) {
+            try {
+                if (tableSortCol === column) tableSortAsc = !tableSortAsc;
+                else {
+                    tableSortCol = column;
+                    tableSortAsc = (column === 'name') ? true : false;
+                }
+                renderTable(currentFilterGlobal);
+            } catch (error) {
+                console.error("Table sort error:", error);
+            }
+        }
+
+        function updateSortIcons() {
+            try {
+                const headers = ['name', 'sppg', 'pengajuan', 'syaratLengkap', 'terbit', 'percent'];
+                headers.forEach(h => {
+                    const icon = document.getElementById(`sortIcon-${h}`);
+                    if(icon) {
+                        icon.className = 'fas fa-sort sort-icon inline-block ml-1';
+                        icon.parentElement.classList.remove('sort-active');
+                    }
+                });
+
+                const activeIcon = document.getElementById(`sortIcon-${tableSortCol}`);
+                if (activeIcon) {
+                    activeIcon.className = tableSortAsc ? 'fas fa-sort-up sort-icon inline-block ml-1' : 'fas fa-sort-down sort-icon inline-block ml-1';
+                    activeIcon.parentElement.classList.add('sort-active');
+                }
+            } catch (error) {
+                console.error("Sort icon update error:", error);
+            }
+        }
+
+        function getPercentageColorClass(percent) {
+            if (percent < 25) return 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-400 border border-red-200 dark:border-red-800/50';
+            else if (percent >= 25 && percent < 50) return 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-400 border border-orange-200 dark:border-orange-800/50';
+            else if (percent >= 50 && percent < 75) return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50';
+            else return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50';
+        }
+
+        function renderTable(filterValue) {
+            try {
+                let sortedData = [...recapDataGlobal];
+                if (filterValue === 'Semua') sortedData = sortedData.filter(item => item.name !== 'Tanpa Kabupaten/Kota');
+
+                sortedData.sort((a, b) => {
+                    let valA = a[tableSortCol];
+                    let valB = b[tableSortCol];
+                    if (tableSortCol === 'name') return tableSortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+                    else return tableSortAsc ? valA - valB : valB - valA;
+                });
+
+                const tbody = document.getElementById('rekapTableBody');
+                tbody.innerHTML = '';
+
+                sortedData.forEach((item, index) => {
+                    let badgeClass = getPercentageColorClass(item.percent);
+                    let safeName = escapeHTML(item.name);
+                    
+                    const tr = document.createElement('tr');
+                    tr.className = `hover:bg-indigo-50/50 dark:hover:bg-slate-700/50 transition-colors ${index % 2 === 0 ? 'bg-white dark:bg-slate-800' : 'bg-slate-50/50 dark:bg-slate-800/60'}`;
+                    tr.innerHTML = `
+                        <td class="px-2 sm:px-4 py-1.5 sm:py-2.5 text-center text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium align-middle">${index + 1}</td>
+                        <td class="px-2 sm:px-4 py-1.5 sm:py-2.5 text-[11px] sm:text-sm font-semibold text-slate-800 dark:text-slate-200 whitespace-normal break-words leading-tight align-middle min-w-[90px] sm:min-w-0">${safeName}</td>
+                        <td class="px-2 sm:px-4 py-1.5 sm:py-2.5 text-[11px] sm:text-sm text-slate-600 dark:text-slate-300 font-medium text-right align-middle whitespace-nowrap">${item.sppg.toLocaleString('id-ID')}</td>
+                        <td class="px-2 sm:px-4 py-1.5 sm:py-2.5 text-[11px] sm:text-sm text-slate-600 dark:text-slate-300 font-medium text-right align-middle whitespace-nowrap">${item.pengajuan.toLocaleString('id-ID')}</td>
+                        <td class="px-2 sm:px-4 py-1.5 sm:py-2.5 text-[11px] sm:text-sm text-slate-600 dark:text-slate-300 font-medium text-right align-middle whitespace-nowrap">${item.syaratLengkap.toLocaleString('id-ID')}</td>
+                        <td class="px-2 sm:px-4 py-1.5 sm:py-2.5 text-[11px] sm:text-sm text-slate-600 dark:text-slate-300 font-medium text-right align-middle whitespace-nowrap">${item.terbit.toLocaleString('id-ID')}</td>
+                        <td class="px-2 sm:px-4 py-1.5 sm:py-2.5 text-right align-middle whitespace-nowrap">
+                            <span class="px-1.5 py-0.5 sm:px-2.5 sm:py-1 inline-flex text-[10px] sm:text-xs leading-4 font-bold rounded-full ${badgeClass}">
+                                ${item.percent.toFixed(2).replace('.', ',')}%
+                            </span>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                const tfoot = document.getElementById('rekapTableFoot');
+                let labelTotal = filterValue === 'Semua' ? 'Provinsi Jawa Barat' : escapeHTML(filterValue);
+                
+                tfoot.innerHTML = `
+                    <tr>
+                        <td colspan="2" class="px-2 sm:px-4 py-2 sm:py-3 text-[11px] sm:text-sm font-extrabold text-slate-900 dark:text-white tracking-wide whitespace-normal leading-tight align-middle">${labelTotal}</td>
+                        <td class="px-2 sm:px-4 py-2 sm:py-3 text-xs sm:text-base font-extrabold text-slate-900 dark:text-white text-right align-middle whitespace-nowrap">${currentTotalsGlobal.sppg.toLocaleString('id-ID')}</td>
+                        <td class="px-2 sm:px-4 py-2 sm:py-3 text-xs sm:text-base font-extrabold text-slate-900 dark:text-white text-right align-middle whitespace-nowrap">${currentTotalsGlobal.pengajuan.toLocaleString('id-ID')}</td>
+                        <td class="px-2 sm:px-4 py-2 sm:py-3 text-xs sm:text-base font-extrabold text-slate-900 dark:text-white text-right align-middle whitespace-nowrap">${currentTotalsGlobal.syaratLengkap.toLocaleString('id-ID')}</td>
+                        <td class="px-2 sm:px-4 py-2 sm:py-3 text-xs sm:text-base font-extrabold text-slate-900 dark:text-white text-right align-middle whitespace-nowrap">${currentTotalsGlobal.terbit.toLocaleString('id-ID')}</td>
+                        <td class="px-2 sm:px-4 py-2 sm:py-3 text-xs sm:text-base font-extrabold text-slate-900 dark:text-white text-right align-middle whitespace-nowrap">${currentTotalsGlobal.percent.toFixed(2).replace('.', ',')}%</td>
+                    </tr>
+                `;
+                updateSortIcons();
+            } catch (error) {
+                console.error("Table rendering error:", error);
+            }
+        }
+
+        // --- Render Line Chart Baru (Kurva Tahapan Proses) ---
+        function renderProcessLineChart() {
+            try {
+                const ctx = document.getElementById('processLineChart').getContext('2d');
+                const isDark = document.documentElement.classList.contains('dark');
+                const tickColor = isDark ? '#94a3b8' : '#64748b';
+                const gridColor = isDark ? 'rgba(51, 65, 85, 0.4)' : 'rgba(226, 232, 240, 0.8)';
+
+                if (processLineChartInstance) processLineChartInstance.destroy();
+
+                const labels = [
+                    'Jumlah SPPG',
+                    'Pengajuan SLHS',
+                    'Memenuhi Syarat IKL',
+                    'Memenuhi Syarat Lab',
+                    '>50% Penjamah Terlatih',
+                    'Syarat SLHS Lengkap',
+                    'SLHS Terbit'
+                ];
+
+                const dataPoints = [
+                    currentTotalsGlobal.sppg,
+                    currentTotalsGlobal.pengajuan,
+                    currentTotalsGlobal.ikl,
+                    currentTotalsGlobal.lab,
+                    currentTotalsGlobal.sppgPenjamah50,
+                    currentTotalsGlobal.syaratLengkap,
+                    currentTotalsGlobal.terbit
+                ];
+
+                const gradientFill = ctx.createLinearGradient(0, 0, 0, 400);
+                gradientFill.addColorStop(0, isDark ? 'rgba(99, 102, 241, 0.5)' : 'rgba(79, 70, 229, 0.3)');
+                gradientFill.addColorStop(1, isDark ? 'rgba(99, 102, 241, 0.0)' : 'rgba(79, 70, 229, 0.0)');
+
+                processLineChartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Jumlah Fasilitas',
+                            data: dataPoints,
+                            borderColor: isDark ? '#818cf8' : '#4f46e5',
+                            backgroundColor: gradientFill,
+                            borderWidth: 3,
+                            pointBackgroundColor: isDark ? '#1e293b' : '#ffffff',
+                            pointBorderColor: isDark ? '#818cf8' : '#4f46e5',
+                            pointBorderWidth: 2,
+                            pointRadius: 5,
+                            pointHoverRadius: 7,
+                            fill: true,
+                            tension: 0.4 
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: {
+                            mode: 'index',
+                            intersect: false,
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+                                titleColor: isDark ? '#f8fafc' : '#0f172a',
+                                bodyColor: isDark ? '#cbd5e1' : '#475569',
+                                borderColor: isDark ? '#334155' : '#e2e8f0',
+                                borderWidth: 1,
+                                padding: 12,
+                                displayColors: false,
+                                callbacks: {
+                                    label: function(context) { return 'Jumlah: ' + context.parsed.y.toLocaleString('id-ID'); }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    color: tickColor,
+                                    font: { family: "'Inter', sans-serif", weight: '500' },
+                                    stepSize: 1,
+                                    callback: function(value) { return value; } 
+                                },
+                                grid: {
+                                    color: gridColor,
+                                    drawBorder: false,
+                                    borderDash: [5, 5] 
+                                },
+                                border: { display: false }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: {
+                                    color: tickColor,
+                                    font: { family: "'Inter', sans-serif", weight: '500', size: window.innerWidth < 640 ? 10 : 12 },
+                                    maxRotation: 45,
+                                    minRotation: window.innerWidth < 640 ? 45 : 0
+                                },
+                                border: { display: false }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error("Line chart rendering error:", error);
+            }
+        }
+
+        function handleChartSort() {
+            try {
+                const sortType = document.getElementById('chartSort').value;
+                let chartDataArray = [...recapDataGlobal].filter(item => item.name !== 'Tanpa Kabupaten/Kota');
+
+                switch(sortType) {
+                    case 'sppg_desc': chartDataArray.sort((a, b) => b.sppg - a.sppg); break;
+                    case 'percent_desc': chartDataArray.sort((a, b) => b.percent - a.percent); break;
+                    case 'percent_asc': chartDataArray.sort((a, b) => a.percent - b.percent); break;
+                    case 'alpha_asc': chartDataArray.sort((a, b) => a.name.localeCompare(b.name)); break;
+                    case 'alpha_desc': chartDataArray.sort((a, b) => b.name.localeCompare(a.name)); break;
+                }
+
+                let labels = chartDataArray.map(item => escapeHTML(item.name));
+                let data = chartDataArray.map(item => item.percent.toFixed(2));
+                renderChart(labels, data);
+            } catch (error) {
+                console.error("Chart sorting error:", error);
+            }
+        }
+
+        function renderChart(labels, data) {
+            try {
+                const ctx = document.getElementById('slhsChart').getContext('2d');
+                const isDark = document.documentElement.classList.contains('dark');
+                const tickColor = isDark ? '#94a3b8' : '#64748b'; 
+                
+                if (myChart) myChart.destroy();
+
+                let maxBarThickness = labels.length === 1 ? 120 : 40;
+
+                const bgColors = data.map(val => {
+                    let p = parseFloat(val);
+                    if(p < 25) return isDark ? 'rgba(248, 113, 113, 0.85)' : 'rgba(239, 68, 68, 0.85)'; 
+                    if(p < 50) return isDark ? 'rgba(251, 146, 60, 0.85)' : 'rgba(249, 115, 22, 0.85)'; 
+                    if(p < 75) return isDark ? 'rgba(250, 204, 21, 0.85)' : 'rgba(234, 179, 8, 0.85)';  
+                    return isDark ? 'rgba(52, 211, 153, 0.85)' : 'rgba(16, 185, 129, 0.85)';           
+                });
+
+                const borderColors = data.map(val => {
+                    let p = parseFloat(val);
+                    if(p < 25) return isDark ? 'rgba(248, 113, 113, 1)' : 'rgba(220, 38, 38, 1)';
+                    if(p < 50) return isDark ? 'rgba(251, 146, 60, 1)' : 'rgba(234, 88, 12, 1)';
+                    if(p < 75) return isDark ? 'rgba(250, 204, 21, 1)' : 'rgba(202, 138, 4, 1)';
+                    return isDark ? 'rgba(52, 211, 153, 1)' : 'rgba(5, 150, 105, 1)';
+                });
+
+                const avg = currentAverageGlobal;
+                const averageLinePlugin = {
+                    id: 'averageLine',
+                    afterDraw: (chart) => {
+                        if (chart.data.datasets[0].data.length === 0) return;
+                        const ctx = chart.ctx;
+                        const yAxis = chart.scales.y;
+                        const xAxis = chart.scales.x;
+                        const yPos = yAxis.getPixelForValue(avg);
+
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.moveTo(xAxis.left, yPos);
+                        ctx.lineTo(xAxis.right, yPos);
+                        ctx.lineWidth = 1; 
+                        ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.9)' : 'rgba(100, 116, 139, 0.9)';
+                        ctx.setLineDash([]); 
+                        ctx.stroke();
+                        
+                        ctx.fillStyle = isDark ? '#cbd5e1' : '#475569'; 
+                        ctx.font = '500 12px Inter';
+                        ctx.textAlign = 'right';
+                        ctx.textBaseline = 'bottom';
+                        ctx.fillText(`Rata-rata: ${avg.toFixed(2).replace('.', ',')}%`, xAxis.right, yPos - 6);
+                        ctx.restore();
+                    }
+                };
+
+                myChart = new Chart(ctx, {
+                    type: 'bar',
+                    plugins: [averageLinePlugin],
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: '% SLHS Terbit',
+                            data: data,
+                            backgroundColor: bgColors,
+                            borderColor: borderColors,
+                            borderWidth: 1,
+                            borderRadius: 6,
+                            barPercentage: 0.7,
+                            maxBarThickness: maxBarThickness,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false, 
+                        interaction: {
+                            mode: 'index',
+                            intersect: false, 
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+                                titleColor: isDark ? '#f8fafc' : '#0f172a',
+                                bodyColor: isDark ? '#cbd5e1' : '#475569',
+                                borderColor: isDark ? '#334155' : '#e2e8f0',
+                                borderWidth: 1,
+                                padding: 12,
+                                displayColors: true,
+                                callbacks: {
+                                    label: function(context) { return 'Capaian: ' + context.parsed.y.toFixed(2).replace('.', ',') + '%'; }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                ticks: {
+                                    color: tickColor,
+                                    font: { family: "'Inter', sans-serif", weight: '500' },
+                                    callback: function(value) { return value + '%'; }
+                                },
+                                grid: { display: false, drawBorder: false },
+                                border: { display: false }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: {
+                                    color: tickColor,
+                                    font: { family: "'Inter', sans-serif", weight: '500', size: window.innerWidth < 640 ? 10 : 12 },
+                                    autoSkip: false,
+                                    maxRotation: labels.length > 6 ? 90 : 0, 
+                                    minRotation: labels.length > 6 ? (window.innerWidth < 640 ? 90 : 45) : 0
+                                },
+                                border: { display: false }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error("Chart rendering error:", error);
+            }
+        }
+
+        function animateValue(id, start, end, duration) {
+            try {
+                const obj = document.getElementById(id);
+                if (!obj) return;
+                if (end === 0) { obj.innerHTML = '0'; return; }
+                
+                let startTimestamp = null;
+                const step = (timestamp) => {
+                    if (!startTimestamp) startTimestamp = timestamp;
+                    const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                    const easeOutExpo = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
+                    const currentVal = Math.floor(easeOutExpo * (end - start) + start);
+                    
+                    obj.innerHTML = currentVal.toLocaleString('id-ID');
+                    if (progress < 1) window.requestAnimationFrame(step);
+                    else obj.innerHTML = end.toLocaleString('id-ID');
+                };
+                window.requestAnimationFrame(step);
+            } catch (error) {
+                console.error("Value animation error:", error);
+            }
+        }
+
+        window.addEventListener('resize', () => {
+             clearTimeout(resizeTimer);
+             resizeTimer = setTimeout(() => {
+                 if (myChart && recapDataGlobal.length > 0) {
+                     handleChartSort(); 
+                     renderProcessLineChart();
+                 }
+             }, 250);
+        });
+
+        window.onload = init;
+    </script>
+</body>
+</html>
